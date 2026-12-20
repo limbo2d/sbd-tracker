@@ -479,8 +479,9 @@
         return `<button class="rpe-btn ${isTarget ? 'target' : ''} ${isActive ? 'active' : ''} ${isOver ? 'over' : ''}" data-set-rpe="${exIdx}" data-val="${val}">${val}</button>`;
       }).join('');
 
+      const dropLabel = ex.isBackoff && typeof ex.drop === 'number' ? `−${Math.round(ex.drop * 100)}% от топа` : null;
       const badgeText = plannedKg !== null
-        ? `${ex.sets} × ${ex.reps} • ${plannedKg} кг (${Math.round(ex.pct * 1000) / 10}%) • RPE ${ex.rpe}`
+        ? `${ex.sets} × ${ex.reps} • ${plannedKg} кг (${dropLabel || `${Math.round(ex.pct * 1000) / 10}%`}) • RPE ${ex.rpe}`
         : `${ex.sets} × ${ex.reps} • по RPE ${ex.rpe}`;
 
       const plateBtnWeight = effW > 0 ? effW : (plannedKg || 60);
@@ -490,7 +491,7 @@
           <div class="card-head">
             <div>
               <div class="ex-title">${ex.name}</div>
-              <div class="ex-meta">Отдых: ${ex.rest} ${ex.isBackoff ? '• умный бэк-офф от топ-сета' : ''}</div>
+              <div class="ex-meta">Отдых: ${ex.rest} ${ex.isBackoff ? '• RTS Load Drop от топ-сета' : ''}</div>
               <div class="ex-plan-badge ${plannedKg === null ? 'acc' : ''}">${badgeText}</div>
             </div>
             ${plannedKg !== null ? `<button class="btn-sm" data-open-plates="${exIdx}" data-w="${plateBtnWeight}">💿 Блины</button>` : ''}
