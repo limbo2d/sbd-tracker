@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbd-tracker-v1';
+const CACHE_NAME = 'sbd-tracker-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -34,18 +34,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first с fallback в кеш: при наличии сети сразу тянет обновления программы
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });
