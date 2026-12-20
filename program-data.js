@@ -121,8 +121,21 @@
       restSec: opts.restSec || e.restSec,
       cue: opts.cue || e.cue,
       isBackoff: Boolean(opts.isBackoff),
+      drop: typeof opts.drop === 'number' ? opts.drop : null,
       isTech: Boolean(opts.isTech)
     };
+  }
+
+  function makeBackoff(key, sets, reps, topPct, drop, rpe, opts = {}) {
+    const e = EX[key];
+    const pct = Number((topPct * (1 - drop)).toFixed(4));
+    const dropPctLabel = Math.round(drop * 100);
+    return makeMain(key, sets, reps, pct, rpe, {
+      ...opts,
+      name: opts.name || `${e.name} (бэк-офф −${dropPctLabel}%)`,
+      isBackoff: true,
+      drop
+    });
   }
 
   function makeAcc(name, sets, reps, rpe, rest, restSec, cue) {
@@ -139,6 +152,7 @@
       restSec,
       cue,
       isBackoff: false,
+      drop: null,
       isTech: false
     };
   }
@@ -148,12 +162,12 @@
     PULL_BW: { name: 'Подтягивания (свой вес)', reps: 10, rpe: 7, kind: 'big', cue: 'Чёткий контроль опускания, без читинга' },
     CHEST_ROW: { name: 'Тяга с упором в грудь', reps: 10, rpe: 8, kind: 'big', cue: 'Сводить лопатки без осевой нагрузки на поясницу' },
     LEG_PRESS: { name: 'Жим ногами', reps: 10, rpe: 7, kind: 'big', cue: 'Полная глубина без отрыва таза, колени по носкам (RPE 7)' },
-    LEG_CURL: { name: 'Сгибания голени в тренажёре', reps: 12, rpe: 8, kind: 'big', cue: 'Контроль разгибания 2 с, таз прижат — баланс и защита коленей' },
-    LAT_RAISE: { name: 'Махи гантелями в стороны', reps: 16, rpe: 8, kind: 'iso', cue: 'Умеренный вес, акцент на среднюю дельту' },
+    LEG_CURL: { name: 'Сгибания голени в тренажёре', reps: 12, rpe: 7.5, kind: 'big', cue: 'Контроль разгибания 2 с, таз прижат — баланс и защита коленей' },
+    LAT_RAISE: { name: 'Махи гантелями в стороны', reps: 16, rpe: 7.5, kind: 'iso', cue: 'Умеренный вес, акцент на среднюю дельту' },
     FACE_PULL: { name: 'Тяга каната к лицу', reps: 16, rpe: 7, kind: 'iso', cue: 'Тянуть к переносице, разворачивая плечи наружу' },
-    CURLS: { name: 'Сгибания рук с гантелями', reps: 12, rpe: 8, kind: 'iso', cue: 'Локти зафиксированы, без раскачки корпуса' },
+    CURLS: { name: 'Сгибания рук с гантелями', reps: 12, rpe: 7.5, kind: 'iso', cue: 'Локти зафиксированы, без раскачки корпуса' },
     TRICEPS: { name: 'Разгибания на трицепс с канатом', reps: 12, rpe: 8, kind: 'iso', cue: 'Разводить канат в нижней точке, локти прижаты' },
-    LEG_RAISE: { name: 'Подъём ног в висе', reps: 12, rpe: 8, kind: 'iso', cue: 'Подкручивать таз вверх, без раскачки' }
+    LEG_RAISE: { name: 'Подъём ног в висе', reps: 12, rpe: 7.5, kind: 'iso', cue: 'Подкручивать таз вверх, без раскачки' }
   };
 
   function acc(key, bigSets, isoSets = 2) {
@@ -164,18 +178,18 @@
     return makeAcc(d.name, sets, d.reps, d.rpe, rest, restSec, d.cue);
   }
 
+  // 4-дневные недели (Н1, Н4, Н6): ровно 16 слотов (по 4 упр./день)
   function acc4Days(dayNum, bigSets) {
     if (dayNum === 1) {
       return [
         acc('PULL_W', bigSets), acc('LAT_RAISE', bigSets),
-        acc('LEG_PRESS', bigSets), acc('LEG_RAISE', bigSets)
+        acc('LEG_CURL', bigSets), acc('LEG_RAISE', bigSets)
       ];
     }
     if (dayNum === 2) {
       return [
         acc('CHEST_ROW', bigSets), acc('TRICEPS', bigSets),
-        acc('LEG_CURL', bigSets), acc('FACE_PULL', bigSets),
-        acc('CURLS', bigSets)
+        acc('FACE_PULL', bigSets), acc('CURLS', bigSets)
       ];
     }
     if (dayNum === 3) {
@@ -186,29 +200,30 @@
     }
     return [
       acc('CHEST_ROW', bigSets), acc('FACE_PULL', bigSets),
-      acc('CURLS', bigSets), acc('LEG_RAISE', bigSets)
+      acc('LEG_CURL', bigSets), acc('LEG_RAISE', bigSets)
     ];
   }
 
+  // 3-дневные недели (Н2, Н3, Н5, Н7): ровно 16 слотов (5 / 5 / 6 упр.)
   function acc3Days(dayNum, bigSets) {
     if (dayNum === 1) {
       return [
         acc('PULL_W', bigSets), acc('LAT_RAISE', bigSets),
-        acc('LEG_PRESS', bigSets), acc('LEG_RAISE', bigSets),
-        acc('CURLS', bigSets), acc('FACE_PULL', bigSets)
+        acc('LEG_CURL', bigSets), acc('LEG_RAISE', bigSets),
+        acc('FACE_PULL', bigSets)
       ];
     }
     if (dayNum === 2) {
       return [
         acc('CHEST_ROW', bigSets), acc('TRICEPS', bigSets),
-        acc('LEG_RAISE', bigSets), acc('LAT_RAISE', bigSets),
-        acc('CURLS', bigSets)
+        acc('LEG_PRESS', bigSets), acc('LAT_RAISE', bigSets),
+        acc('LEG_RAISE', bigSets)
       ];
     }
     return [
       acc('PULL_BW', bigSets), acc('TRICEPS', bigSets),
       acc('CHEST_ROW', bigSets), acc('FACE_PULL', bigSets),
-      acc('LEG_PRESS', bigSets), acc('LEG_CURL', bigSets)
+      acc('LEG_CURL', bigSets), acc('CURLS', bigSets)
     ];
   }
 
@@ -246,42 +261,43 @@
       weekNum: 1,
       block: 1,
       freq: '2 / 4 / 2',
-      title: 'Неделя 1 — Блок 1: Вход и наработка объёма',
-      focus: 'Разнос приседа Пн и сумо Чт на 72 ч, разгрузочный Вт (CGB + сгибания голени), оценка e1RM приседа',
+      title: 'Неделя 1 — Блок 1 (RTS): Мягкий вход и синглы @ RPE 6–6.5',
+      focus: 'Свой день под каждый топ-сингл 1×1, Load Drop бэк-оффы от топ-сета, Вт без осевой нагрузки, Чт сумо через 72 ч',
       offsets: [0, 1, 3, 5],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 5, 0.725, 7, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 3, 5, 0.675, 6.5, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 4, 6, 0.70, 6.5),
+            makeMain('S', 1, 1, 0.863, 6, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 4, 4, 0.863, 0.15, 6),
+            makeMain('BP', 3, 3, 0.790, 6.5),
             ...acc4Days(1, 2)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('CGB', 3, 8, 0.625, 6.5),
+            makeMain('BP', 1, 1, 0.878, 6.5, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 4, 2, 0.878, 0.10, 6.5),
             ...acc4Days(2, 2)
           ]
         },
         {
           dayNum: 3,
           rows: [
-            makeMain('SD', 1, 4, 0.75, 7, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 2, 4, 0.70, 6.5, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 1, 3, 0.80, 7, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 3, 4, 0.725, 7, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('SD', 1, 1, 0.878, 6.5, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 3, 3, 0.878, 0.12, 6.5),
+            makeMain('CGB', 4, 6, 0.650, 6.5),
             ...acc4Days(3, 2)
           ]
         },
         {
           dayNum: 4,
           rows: [
-            makeMain('PS', 3, 4, 0.625, 6),
-            makeMain('CD', 3, 4, 0.65, 6),
-            makeMain('BT', 3, 6, 0.675, 6),
+            makeMain('PS', 1, 4, 0.700, 6.5, { name: 'Присед с паузой 2 с (топ-сет)' }),
+            makeBackoff('PS', 3, 4, 0.700, 0.08, 6),
+            makeMain('CD', 3, 4, 0.675, 6),
+            makeMain('BT', 3, 6, 0.700, 6.5),
             ...acc4Days(4, 2)
           ]
         }
@@ -291,24 +307,25 @@
       weekNum: 2,
       block: 1,
       freq: '2 / 3 / 1',
-      title: 'Неделя 2 — Блок 1: Базовый объём (НГ-неделя, Пт 01.01 перенос)',
-      focus: 'Плавный рост тоннажа на 3 тренировках; пятничную тренировку 01.01.2027 перенести на Сб/Вс',
+      title: 'Неделя 2 — Блок 1 (RTS): Базовый объём (НГ-неделя, 01.01 перенос)',
+      focus: 'Топ-синглы @ RPE 7 + объёмные бэк-оффы; пятничную тренировку 01.01.2027 перенести на Сб/Вс',
       offsets: [0, 2, 4],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 5, 0.75, 7.5, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 4, 5, 0.70, 7, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 4, 5, 0.725, 7),
+            makeMain('S', 1, 1, 0.892, 7, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 5, 3, 0.892, 0.15, 6.5),
+            makeMain('BP', 1, 4, 0.811, 7, { name: 'Жим лёжа с паузой (топ-сет)' }),
+            makeBackoff('BP', 3, 4, 0.811, 0.07, 6.5),
             ...acc3Days(1, 3)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('SD', 1, 4, 0.775, 7.5, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 3, 4, 0.725, 7, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('SD', 1, 1, 0.892, 7, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 3, 3, 0.892, 0.12, 6.5),
             makeMain('CGB', 3, 6, 0.675, 7),
             ...acc3Days(2, 3)
           ]
@@ -316,9 +333,10 @@
         {
           dayNum: 3,
           rows: [
-            makeMain('PS', 4, 4, 0.65, 7),
-            makeMain('BP', 1, 3, 0.825, 7.5, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 3, 4, 0.75, 7, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('BP', 1, 1, 0.892, 7, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 4, 3, 0.892, 0.11, 6.5),
+            makeMain('PS', 1, 4, 0.725, 7, { name: 'Присед с паузой 2 с (топ-сет)' }),
+            makeBackoff('PS', 3, 4, 0.725, 0.08, 6.5),
             ...acc3Days(3, 3)
           ]
         }
@@ -328,35 +346,37 @@
       weekNum: 3,
       block: 1,
       freq: '3 / 3 / 1',
-      title: 'Неделя 3 — Блок 1: Силовая нагрузка (присед 3×/нед)',
-      focus: 'Частота приседа 3×/нед (лёгкая техника в Ср перед тягой), первый замер e1RM для Блока 2',
+      title: 'Неделя 3 — Блок 1 (RTS): Синглы @ RPE 7.5 + присед 3×/нед',
+      focus: 'Повышение синглов до RPE 7.5, лёгкий технический присед в Ср перед сумо, первый замер e1RM к Блоку 2',
       offsets: [0, 2, 4],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 5, 0.775, 8, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 4, 5, 0.725, 7.5, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 5, 4, 0.75, 7.5),
+            makeMain('S', 1, 1, 0.907, 7.5, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 5, 3, 0.907, 0.14, 7),
+            makeMain('BP', 1, 4, 0.824, 7.5, { name: 'Жим лёжа с паузой (топ-сет)' }),
+            makeBackoff('BP', 4, 4, 0.824, 0.07, 7),
             ...acc3Days(1, 3)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('S', 2, 3, 0.65, 6, { name: 'Присед low-bar (техника, перед сумо)', rest: '2–3 мин', restSec: 150, isTech: true }),
-            makeMain('SD', 1, 3, 0.825, 8, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 3, 4, 0.75, 7.5, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('CGB', 4, 6, 0.70, 7.5),
+            makeMain('S', 2, 3, 0.650, 6, { name: 'Присед low-bar (техника, перед сумо)', rest: '2–3 мин', restSec: 150, isTech: true }),
+            makeMain('SD', 1, 1, 0.907, 7.5, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 4, 3, 0.907, 0.12, 7),
+            makeMain('CGB', 4, 6, 0.700, 7.5),
             ...acc3Days(2, 3)
           ]
         },
         {
           dayNum: 3,
           rows: [
-            makeMain('PS', 4, 4, 0.675, 7.5),
-            makeMain('BP', 1, 2, 0.875, 8, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 4, 3, 0.80, 7.5, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('BP', 1, 1, 0.907, 7.5, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 4, 3, 0.907, 0.10, 7),
+            makeMain('PS', 1, 4, 0.750, 7.5, { name: 'Присед с паузой 2 с (топ-сет)' }),
+            makeBackoff('PS', 3, 4, 0.750, 0.08, 7),
             ...acc3Days(3, 3)
           ]
         }
@@ -366,23 +386,24 @@
       weekNum: 4,
       block: 1,
       freq: '3 / 4 / 2',
-      title: 'Неделя 4 — Блок 1: Пик объёма (4 дня)',
-      focus: 'Максимальный объём блока: тяжёлый присед Пн, разгрузочный Вт (CGB), сумо Чт, контроль по светофору боли',
+      title: 'Неделя 4 — Блок 1 (RTS): Пик объёма, синглы @ RPE 7.5–8',
+      focus: 'Максимальный объём Блока 1 и точный замер e1RM на синглах для авторасчёта Блока 2; Вт без осевой',
       offsets: [0, 1, 3, 5],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 6, 0.75, 8, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 3, 6, 0.70, 7.5, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 4, 5, 0.75, 7.5),
+            makeMain('S', 1, 1, 0.907, 7.5, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 5, 3, 0.907, 0.14, 7),
+            makeMain('BP', 4, 3, 0.811, 7),
             ...acc4Days(1, 3)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('CGB', 4, 6, 0.70, 7.5),
+            makeMain('BP', 1, 1, 0.922, 8, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 4, 2, 0.922, 0.10, 7),
             ...acc4Days(2, 3)
           ]
         },
@@ -390,19 +411,19 @@
           dayNum: 3,
           rows: [
             makeMain('S', 2, 3, 0.675, 6, { name: 'Присед low-bar (техника, перед сумо)', rest: '2–3 мин', restSec: 150, isTech: true }),
-            makeMain('SD', 1, 3, 0.825, 8, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 4, 3, 0.775, 7.5, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 1, 1, 0.875, 7.5, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 4, 3, 0.80, 8, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('SD', 1, 1, 0.922, 8, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 4, 3, 0.922, 0.12, 7),
+            makeMain('CGB', 4, 6, 0.700, 7.5),
             ...acc4Days(3, 3)
           ]
         },
         {
           dayNum: 4,
           rows: [
-            makeMain('PS', 4, 4, 0.675, 7.5),
+            makeMain('PS', 1, 4, 0.750, 7.5, { name: 'Присед с паузой 2 с (топ-сет)' }),
+            makeBackoff('PS', 3, 4, 0.750, 0.08, 7),
             makeMain('CD', 3, 4, 0.725, 7),
-            makeMain('BT', 3, 8, 0.675, 7),
+            makeMain('BT', 3, 6, 0.725, 7),
             ...acc4Days(4, 3)
           ]
         }
@@ -412,34 +433,34 @@
       weekNum: 5,
       block: 2,
       freq: '2 / 3 / 1',
-      title: 'Неделя 5 — Блок 2: Переход и разгрузка объёма (−35%)',
-      focus: 'Сброс накопленной усталости после пика объёма, старт работы от обновлённого e1RM Блока 2',
+      title: 'Неделя 5 — Блок 2 (RTS Pivot): Разгрузка объёма (−35%)',
+      focus: 'Сброс усталости после пика объёма, мягкие синглы @ RPE 6.5–7 от обновлённого e1RM Блока 2',
       offsets: [0, 2, 4],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 3, 0.825, 7, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 3, 3, 0.775, 6.5, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 3, 4, 0.80, 7),
+            makeMain('S', 1, 1, 0.878, 6.5, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 3, 3, 0.878, 0.14, 6),
+            makeMain('BP', 3, 4, 0.775, 6.5),
             ...acc3Days(1, 2)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('SD', 1, 3, 0.825, 7, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 2, 3, 0.775, 6.5, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('CGB', 3, 6, 0.70, 7),
+            makeMain('SD', 1, 1, 0.878, 6.5, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 2, 3, 0.878, 0.12, 6),
+            makeMain('CGB', 3, 6, 0.675, 6.5),
             ...acc3Days(2, 2)
           ]
         },
         {
           dayNum: 3,
           rows: [
-            makeMain('PS', 3, 3, 0.70, 7),
-            makeMain('BP', 1, 2, 0.875, 8, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 3, 3, 0.825, 7.5, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('BP', 1, 1, 0.892, 7, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 3, 2, 0.892, 0.10, 6.5),
+            makeMain('PS', 3, 3, 0.700, 6.5),
             ...acc3Days(3, 2)
           ]
         }
@@ -449,23 +470,24 @@
       weekNum: 6,
       block: 2,
       freq: '3 / 4 / 2',
-      title: 'Неделя 6 — Блок 2: Интенсификация (4 дня)',
-      focus: 'Тяжёлые двойки и сингл 90% в жиме, разнос приседа (Пн) и сумо (Чт) на 72 ч, Вт без осевой',
+      title: 'Неделя 6 — Блок 2 (RTS): Интенсификация (4 дня)',
+      focus: 'Тяжёлые синглы @ RPE 7.5–8, плотные тройки и двойки на бэк-оффах, разнос приседа (Пн) и сумо (Чт) на 72 ч',
       offsets: [0, 1, 3, 5],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 2, 0.875, 8, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 4, 3, 0.80, 7.5, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 4, 3, 0.825, 7.5),
+            makeMain('S', 1, 1, 0.907, 7.5, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 5, 3, 0.907, 0.12, 7),
+            makeMain('BP', 3, 3, 0.824, 7),
             ...acc4Days(1, 3)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('CGB', 3, 4, 0.75, 7.5),
+            makeMain('BP', 1, 1, 0.922, 8, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 4, 2, 0.922, 0.09, 7),
             ...acc4Days(2, 3)
           ]
         },
@@ -473,19 +495,19 @@
           dayNum: 3,
           rows: [
             makeMain('S', 2, 2, 0.725, 6, { name: 'Присед low-bar (техника, перед сумо)', rest: '2–3 мин', restSec: 150, isTech: true }),
-            makeMain('SD', 1, 2, 0.875, 8, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 3, 2, 0.825, 7.5, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 1, 1, 0.90, 8, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 3, 2, 0.85, 7.5, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('SD', 1, 1, 0.922, 8, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 3, 2, 0.922, 0.10, 7),
+            makeMain('CGB', 3, 4, 0.750, 7.5),
             ...acc4Days(3, 3)
           ]
         },
         {
           dayNum: 4,
           rows: [
-            makeMain('PS', 4, 3, 0.725, 7.5),
-            makeMain('CD', 3, 3, 0.75, 7),
-            makeMain('BT', 3, 4, 0.775, 7),
+            makeMain('PS', 1, 3, 0.775, 7.5, { name: 'Присед с паузой 2 с (топ-сет)' }),
+            makeBackoff('PS', 3, 3, 0.775, 0.08, 7),
+            makeMain('CD', 3, 3, 0.750, 7),
+            makeMain('BT', 3, 6, 0.725, 6.5),
             ...acc4Days(4, 3)
           ]
         }
@@ -495,34 +517,34 @@
       weekNum: 7,
       block: 2,
       freq: '2 / 3 / 1',
-      title: 'Неделя 7 — Блок 2: Тяжёлые веса, малый объём',
-      focus: 'Синглы 90–92.5% @ RPE 8 на топ-сетах, сокращённая подсобка для свежести ЦНС',
+      title: 'Неделя 7 — Блок 2 (RTS): Предпиковые синглы @ RPE 8',
+      focus: 'Синглы @ RPE 8 во всех трёх движениях с короткими двойками на бэк-оффах — сохранение свежести ЦНС',
       offsets: [0, 2, 4],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 1, 1, 0.90, 8, { name: 'Присед low-bar (топ-сет)' }),
-            makeMain('S', 3, 2, 0.85, 7.5, { name: 'Присед low-bar (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('BP', 3, 3, 0.85, 8),
+            makeMain('S', 1, 1, 0.922, 8, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 3, 2, 0.922, 0.10, 7),
+            makeMain('BP', 3, 3, 0.837, 7.5),
             ...acc3Days(1, 2)
           ]
         },
         {
           dayNum: 2,
           rows: [
-            makeMain('SD', 1, 1, 0.90, 8, { name: 'Тяга сумо (топ-сет)' }),
-            makeMain('SD', 2, 2, 0.85, 7.5, { name: 'Тяга сумо (бэк-офф от топ-сета)', isBackoff: true }),
-            makeMain('CGB', 3, 4, 0.75, 7.5),
+            makeMain('SD', 1, 1, 0.922, 8, { name: 'Тяга сумо (топ-сингл)' }),
+            makeBackoff('SD', 2, 2, 0.922, 0.10, 7),
+            makeMain('CGB', 3, 4, 0.750, 7.5),
             ...acc3Days(2, 2)
           ]
         },
         {
           dayNum: 3,
           rows: [
-            makeMain('PS', 3, 2, 0.75, 7),
-            makeMain('BP', 1, 1, 0.925, 8, { name: 'Жим лёжа с паузой (топ-сет)' }),
-            makeMain('BP', 3, 2, 0.85, 7.5, { name: 'Жим лёжа с паузой (бэк-офф от топ-сета)', isBackoff: true }),
+            makeMain('BP', 1, 1, 0.922, 8, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 3, 2, 0.922, 0.09, 7),
+            makeMain('PS', 3, 2, 0.750, 7),
             ...acc3Days(3, 2)
           ]
         }
@@ -532,16 +554,18 @@
       weekNum: 8,
       block: 2,
       freq: '3 / 3 / 2',
-      title: 'Неделя 8 — Блок 2: Подводка и ТЕСТ синглов @ RPE 8',
-      focus: 'Сброс усталости в Пн и Ср (правило «2 раза/нед» на подсобку здесь не действует), в Сб тест синглов @ RPE 8',
+      title: 'Неделя 8 — Блок 2 (RTS): Подводка и ТЕСТ синглов @ RPE 8',
+      focus: 'Сброс усталости в Пн и Ср (правило частоты подсобки здесь не действует), в Сб тест синглов @ RPE 8',
       offsets: [0, 2, 5],
       days: [
         {
           dayNum: 1,
           rows: [
-            makeMain('S', 3, 2, 0.80, 6.5),
-            makeMain('BP', 3, 2, 0.80, 6.5),
-            makeMain('SD', 2, 2, 0.70, 6),
+            makeMain('S', 1, 1, 0.878, 6.5, { name: 'Присед low-bar (топ-сингл)' }),
+            makeBackoff('S', 2, 2, 0.878, 0.12, 6),
+            makeMain('BP', 1, 1, 0.878, 6.5, { name: 'Жим лёжа с паузой (топ-сингл)' }),
+            makeBackoff('BP', 2, 2, 0.878, 0.10, 6),
+            makeMain('SD', 2, 2, 0.725, 6),
             makeAcc('Подтягивания', 2, 6, 7, '90 с (суперсет)', 90, 'Лёгкий тонус без закисления'),
             acc('LEG_RAISE', 2)
           ]
@@ -549,8 +573,8 @@
         {
           dayNum: 2,
           rows: [
-            makeMain('BT', 3, 3, 0.70, 6),
-            makeMain('S', 2, 3, 0.65, 5.5, { name: 'Присед low-bar (техника, легко)', rest: '2–3 мин', restSec: 150, isTech: true }),
+            makeMain('BT', 3, 4, 0.700, 6),
+            makeMain('S', 2, 2, 0.650, 5.5, { name: 'Присед low-bar (техника, легко)', rest: '2–3 мин', restSec: 150, isTech: true }),
             makeAcc('Тяга с упором в грудь', 2, 10, 7, '90 с (суперсет)', 90, 'Лёгкий пампинг верха'),
             makeAcc('Махи гантелями в стороны', 2, 16, 7, '60 с (суперсет)', 60, 'Без отказа')
           ]
@@ -683,13 +707,25 @@
 
     if (ex.isBackoff && exIdx > 0) {
       const topEx = dObj.rows[exIdx - 1];
+      const drop = typeof ex.drop === 'number' ? ex.drop : (topEx && topEx.pct > 0 ? (1 - ex.pct / topEx.pct) : 0);
       const topSet = state && state.sets ? state.sets[`w${weekNum}d${dayNum}e${exIdx - 1}`] : null;
       if (topSet && Number(topSet.weight) > 0 && topEx && topEx.pct > 0) {
         const topW = Number(topSet.weight);
         const topRpe = Number(topSet.rpe);
-        const rpeFactor = topRpe > 0 ? Math.max(0.85, Math.min(1.08, 1 - 0.04 * (topRpe - topEx.rpe))) : 1;
-        return roundWeight(topW * (ex.pct / topEx.pct) * rpeFactor, step);
+        const actualReps = Number(topSet.reps) > 0 ? Number(topSet.reps) : topEx.reps;
+        if (topRpe >= 6 && topRpe <= 10) {
+          if (topRpe === topEx.rpe && actualReps === topEx.reps) {
+            return roundWeight(topW * (1 - drop), step);
+          }
+          const dailyE1rm = calcE1RM(topW, actualReps, topRpe);
+          if (dailyE1rm) {
+            return roundWeight(dailyE1rm * topEx.pct * (1 - drop), step);
+          }
+        }
+        return roundWeight(topW * (1 - drop), step);
       }
+      const topPlanned = roundWeight(refMap[topEx.base] * topEx.pct, step);
+      return roundWeight(topPlanned * (1 - drop), step);
     }
     return roundWeight(refMap[ex.base] * ex.pct, step);
   }
